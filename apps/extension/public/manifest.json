@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Litra Live Translator & Copilot",
+  "version": "0.1.0",
+  "description": "100% local LAN live transcription, glossary-aware translation, and reply suggestions for client calls.",
+  "permissions": [
+    "tabCapture",
+    "offscreen",
+    "storage",
+    "sidePanel",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://localhost:*/*",
+    "http://127.0.0.1:*/*",
+    "https://*.local/*",
+    "http://*.local/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "Abrir Litra Copilot"
+  }
+}

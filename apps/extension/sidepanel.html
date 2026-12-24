@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Litra Copilot</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 12px; font-size: 13px; }
+      input, select, button { width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 8px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; }
+      button { background: #4f46e5; border: none; font-weight: 600; cursor: pointer; }
+      button.stop { background: #be123c; }
+      button.secondary { background: #334155; }
+      .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+      .en { color: #f8fafc; }
+      .es { color: #6ee7b7; margin-top: 4px; }
+      .muted { color: #94a3b8; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <h2 style="margin:0 0 8px">Litra Copilot</h2>
+    <div id="login-box">
+      <input id="server-url" value="http://localhost:3001" placeholder="https://litra.local" />
+      <input id="email" type="email" placeholder="Correo" />
+      <input id="password" type="password" placeholder="Contraseña" />
+      <button id="btn-login">Iniciar sesión</button>
+    </div>
+
+    <div id="live-box" style="display:none">
+      <select id="client-select"></select>
+      <label style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+        <input id="mic-enabled" type="checkbox" style="width:auto;margin:0" /> Incluir micrófono
+      </label>
+      <button id="btn-start">Iniciar traducción en vivo</button>
+      <button id="btn-stop" class="stop" style="display:none">Detener reunión</button>
+      <div class="muted" id="status-line">Listo</div>
+
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button id="btn-suggest" class="secondary">Sugerir respuesta</button>
+        <button id="btn-note" class="secondary">Guardar nota</button>
+      </div>
+
+      <h3>Subtítulos</h3>
+      <div id="captions"></div>
+
+      <h3>Sugerencias</h3>
+      <div id="suggestions"></div>
+    </div>
+
+    <script type="module" src="/src/sidepanel.ts"></script>
+  </body>
+</html>
