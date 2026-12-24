@@ -1,0 +1,20 @@
+{
+  "name": "litra",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "npm run build -w @litra/shared && npm run build -w @litra/api && npm run build -w @litra/web && npm run build -w @litra/extension && npm run build -w @litra/desktop-bridge",
+    "typecheck": "npm run typecheck -w @litra/shared && npm run typecheck -w @litra/api && npm run typecheck -w @litra/web && npm run typecheck -w @litra/extension && npm run typecheck -w @litra/desktop-bridge",
+    "test": "npm run test -w @litra/shared && npm run test -w @litra/api && npm run test -w @litra/web && npm run test -w @litra/extension && npm run test -w @litra/desktop-bridge",
+    "dev:api": "npm run dev -w @litra/api",
+    "dev:web": "npm run dev -w @litra/web"
+  }
+}

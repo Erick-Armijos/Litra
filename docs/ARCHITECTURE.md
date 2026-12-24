@@ -115,7 +115,7 @@ En lugar de re-entrenar pesos del LLM tras cada llamada (lento y propenso a olvi
 - **HTTPS interno obligatorio:** Chrome y Edge bloquean captura de audio/micrófono y conexiones `wss://` hacia hosts LAN que no sean `localhost` si no usan HTTPS.
   - Solución: **Caddy** como proxy reverso en `https://litra.local` (o IP fija LAN) con CA interna (`caddy` local CA o `mkcert`), instalando el certificado raíz una sola vez en las 10 PCs.
 - **Autenticación y sesiones:**
-  - Contraseñas con `argon2id`.
+  - Contraseñas con `crypto.scrypt` nativo de Node.js 22 (salt aleatorio de 16 bytes, clave derivada de 64 bytes y comparación `timingSafeEqual`, sin dependencias nativas C++ frágiles).
   - Tokens de sesión opacos/hash guardados en la tabla `sessions` (permite revocar acceso al instante si alguien deja el equipo).
   - En WebSockets, la autenticación viaja en el primer frame JSON (`auth`), nunca en la query string, para no filtrar tokens en logs.
 - **Respaldos automáticos locales:**
