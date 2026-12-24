@@ -1,0 +1,56 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: litra
+      MYSQL_USER: litra
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-litra_dev_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_password}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --innodb-ft-min-token-size=3
+    ports:
+      - "3306:3306"
+    volumes:
+      - ../data/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_dev_password}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3001
+      DATABASE_URL: mysql://litra:${MYSQL_PASSWORD:-litra_dev_password}@mysql:3306/litra
+      DATA_DIR: /data
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      WORKER_ENABLED: "true"
+      WORKER_PAUSE_ON_LIVE: "true"
+    ports:
+      - "3001:3001"
+    volumes:
+      - ../data:/data
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      LITRA_DOMAIN: localhost
+    ports:
+      - "8080:80"
+      - "8443:443"

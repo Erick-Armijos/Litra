@@ -1,0 +1,130 @@
+# Production Dual-GPU LAN Stack for Litra ($18k 2-GPU Office Server)
+# GPU 1 (CUDA_VISIBLE_DEVICES=0): faster-whisper (Silero VAD + STT) + BGE-M3 Embeddings
+# GPU 2 (CUDA_VISIBLE_DEVICES=1): vLLM OpenAI-compatible LLM (translation + suggestions + summaries)
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: litra
+      MYSQL_USER: litra
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --innodb-ft-min-token-size=3
+    volumes:
+      - ../data/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  gpu1-whisper:
+    image: fedirz/faster-whisper-server:latest-cuda
+    restart: unless-stopped
+    environment:
+      CUDA_VISIBLE_DEVICES: "0"
+      WHISPER__MODEL: ${GPU1_STT_MODEL:-Systran/faster-whisper-large-v3-turbo}
+      WHISPER__VAD_FILTER: "true"
+    volumes:
+      - ../data/models/whisper:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+
+  gpu1-embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:latest
+    restart: unless-stopped
+    command: ["--model-id", "${EMBED_MODEL:-BAAI/bge-m3}", "--port", "8002"]
+    environment:
+      CUDA_VISIBLE_DEVICES: "0"
+    volumes:
+      - ../data/models/embeddings:/data
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+
+  gpu2-llm:
+    image: vllm/vllm-openai:latest
+    restart: unless-stopped
+    command:
+      - --model
+      - ${GPU2_LLM_MODEL:-Qwen/Qwen2.5-14B-Instruct-AWQ}
+      - --port
+      - "8003"
+      - --max-model-len
+      - "8192"
+      - --gpu-memory-utilization
+      - "0.90"
+    environment:
+      CUDA_VISIBLE_DEVICES: "1"
+    volumes:
+      - ../data/models/llm:/root/.cache/huggingface
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["1"]
+              capabilities: [gpu]
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      gpu1-whisper:
+        condition: service_started
+      gpu1-embeddings:
+        condition: service_started
+      gpu2-llm:
+        condition: service_started
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3001
+      DATABASE_URL: mysql://litra:${MYSQL_PASSWORD}@mysql:3306/litra
+      DATA_DIR: /data
+      AI_PROVIDER: local
+      GPU1_STT_URL: http://gpu1-whisper:8000
+      GPU1_STT_MODEL: ${GPU1_STT_MODEL:-Systran/faster-whisper-large-v3-turbo}
+      GPU1_EMBED_URL: http://gpu1-embeddings:8002
+      EMBED_MODEL: ${EMBED_MODEL:-BAAI/bge-m3}
+      GPU2_LLM_URL: http://gpu2-llm:8003
+      GPU2_LLM_MODEL: ${GPU2_LLM_MODEL:-Qwen/Qwen2.5-14B-Instruct-AWQ}
+      ALLOW_SELF_REGISTER: ${ALLOW_SELF_REGISTER:-false}
+      WORKER_ENABLED: "true"
+      WORKER_PAUSE_ON_LIVE: "true"
+    volumes:
+      - ../data:/data
+
+  caddy:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      LITRA_DOMAIN: ${LITRA_DOMAIN:-litra.local}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../certs/caddy_data:/data
+      - ../certs/caddy_config:/config
